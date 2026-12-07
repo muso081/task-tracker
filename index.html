@@ -204,6 +204,11 @@ function build(t) {
   if (hasReact && !/id=["']root["']/.test(doc)) doc = doc.replace(/<\/body>/i, '<div id="root"></div></body>');
   if (hasReact && !/id=["']root["']/.test(doc)) doc += '<div id="root"></div>';
 
+  const isNode = f => /\brequire\(\s*['"]|\bprocess\.(argv|env|cwd|exit)\b|\bmodule\.exports\b|\bexports\.\w+\s*=/.test(f.content);
+  if (!html && !hasReact && by('JS').length && by('JS').every(isNode)) {
+    const names = t.files.map(f => '<li><code>' + esc(f.name) + '</code></li>').join('');
+    doc = '<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Verdana,sans-serif;background:#0b1220;color:#dbe4f0;padding:28px;line-height:1.6}code{color:#a3e635}h1{color:#a3e635;font-family:"Courier New",monospace}</style></head><body><h1>&gt; Node.js task</h1><p>These files run in a terminal with <code>node</code>, not in the browser. Open them in the Code tab:</p><ul>' + names + '</ul></body></html>';
+  }
   const rx = n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const extraHead = [], extraBody = [];
   const inline = (f, tag) => {
@@ -213,13 +218,16 @@ function build(t) {
       ? new RegExp(`<link[^>]*href=["'](?:\\./)?${name}["'][^>]*>`, 'i')
       : new RegExp(`<script[^>]*src=["'](?:\\./)?${name}["'][^>]*>\\s*<\\/script>`, 'i');
     if (re.test(doc)) { doc = doc.replace(re, () => tag); return; }
+    if (k === 'JS' && isNode(f)) return;   /* Node.js files can't run in a browser: show them, don't run them */
     (k === 'CSS' ? extraHead : extraBody).push(tag);
   };
   by('CSS').forEach(f => inline(f, `<style>${f.content}</style>`));
   by('JS').forEach(f => inline(f, `<script>${safe(f.content)}<\/script>`));
   /* Vite-style React code works too: imports are removed (React, ReactDOM and the hooks
      are globals here, and every .jsx file in the task shares one scope), exports are unwrapped. */
-  const unmodule = s => s
+  const routerImport = s => s.replace(/^\s*import\s*\{([^}]*)\}\s*from\s*['"]react-router(?:-dom)?['"];?/gm,
+    (m, names) => 'var {' + names.split(',').map(n => n.trim()).filter(Boolean).map(n => n.replace(/\s+as\s+/, ': ')).join(', ') + '} = ReactRouterDOM;');
+  const unmodule = s => routerImport(s)
     .replace(/^\s*import\s[\s\S]*?\sfrom\s*['"][^'"]+['"];?/gm, '')
     .replace(/^\s*import\s*['"][^'"]+['"];?/gm, '')
     .replace(/\bexport\s+default\s+(?=(async\s+)?(function|class)\b)/g, '')
@@ -232,12 +240,16 @@ function build(t) {
       '<script>["useState","useEffect","useRef","useMemo","useCallback","useReducer","useContext","useLayoutEffect","useId","createContext","Fragment","StrictMode"].forEach(function(k){window[k]=React[k]});' +
       'var __cr=ReactDOM.createRoot;ReactDOM.createRoot=function(){window.__rootMade=true;return __cr.apply(this,arguments)};<\/script>'
     : '';
+  const usesRouter = by('React').some(f => /react-router/.test(f.content));
+  const routerLibs = usesRouter
+    ? '<script src="https://unpkg.com/@remix-run/router@1.15.3/dist/router.umd.min.js"><\/script><script src="https://unpkg.com/react-router@6.22.3/dist/umd/react-router.production.min.js"><\/script><script src="https://unpkg.com/react-router-dom@6.22.3/dist/umd/react-router-dom.production.min.js"><\/script>'
+    : '';
   const mount = hasReact
     ? '<script type="text/babel" data-presets="react">if (typeof App !== "undefined" && !window.__rootMade) ReactDOM.createRoot(document.getElementById("root")).render(<App />);<\/script>'
     : '';
   const errs = '<script>(function(){var p;function out(c,a){if(!p){p=document.createElement("pre");p.style.cssText="margin:0;padding:8px;border-top:1px solid #ccc;background:#f6f8fa;color:#111;font:12px monospace;white-space:pre-wrap";document.body.appendChild(p)}p.textContent+=c+Array.prototype.map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")+"\\n"}["log","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){out(k==="log"?"":k+": ",arguments);o.apply(console,arguments)}});addEventListener("error",function(e){out("Error: ",[e.message])})})()<\/script>';
 
-  const head = errs + libs + extraHead.join('');
+  const head = errs + libs + routerLibs + extraHead.join('');
   const body = extraBody.join('') + jsx.join('') + mount;
   doc = /<\/head>/i.test(doc) ? doc.replace(/<\/head>/i, () => head + '</head>') : head + doc;
   doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, () => body + '</body>') : doc + body;
