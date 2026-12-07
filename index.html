@@ -226,7 +226,12 @@ function build(t) {
   /* Vite-style React code works too: imports are removed (React, ReactDOM and the hooks
      are globals here, and every .jsx file in the task shares one scope), exports are unwrapped. */
   const routerImport = s => s.replace(/^\s*import\s*\{([^}]*)\}\s*from\s*['"]react-router(?:-dom)?['"];?/gm,
-    (m, names) => 'var {' + names.split(',').map(n => n.trim()).filter(Boolean).map(n => n.replace(/\s+as\s+/, ': ')).join(', ') + '} = ReactRouterDOM;');
+    (m, names) => 'var {' + names.split(',').map(n => n.trim()).filter(Boolean).map(n => {
+      /* the preview is a sandboxed srcdoc frame with no real URL, so Hash/BrowserRouter run as a MemoryRouter here */
+      const [src, local] = n.split(/\s+as\s+/);
+      const from = /^(HashRouter|BrowserRouter)$/.test(src) ? 'MemoryRouter' : src;
+      return from + ': ' + (local || src);
+    }).join(', ') + '} = ReactRouterDOM;');
   const unmodule = s => routerImport(s)
     .replace(/^\s*import\s[\s\S]*?\sfrom\s*['"][^'"]+['"];?/gm, '')
     .replace(/^\s*import\s*['"][^'"]+['"];?/gm, '')
