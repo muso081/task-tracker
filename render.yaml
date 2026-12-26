@@ -1,7 +1,7 @@
 # Render reads this file to deploy the capstone API (capstone/server)
 services:
   - type: web
-    name: study-planner-api
+    name: muso-study-planner-api
     runtime: node
     plan: free
     rootDir: capstone/server
