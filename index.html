@@ -191,6 +191,17 @@ function loadPublished() {
     .then(data => (data && Array.isArray(data.weeks) ? data : null))
     .catch(() => null);
 }
+/* this browser has its own copy and can't sync it (logged out, or the token expired):
+   add the published weeks it is missing. Nothing in this browser's copy is changed or removed. */
+function addMissingWeeks() {
+  return loadPublished().then(data => {
+    const missing = data ? data.weeks.filter(w => !findWeek(w.id)) : [];
+    if (!missing.length) return;
+    db.weeks.push(...missing);
+    store.set(KEY, JSON.stringify(db));
+    renderSide(); if (!cur.task || missing.some(w => w.tasks.some(t => t.id === cur.task))) renderWork();
+  });
+}
 /* owner: the copy in the repository with its version (sha) */
 function loadRemote() {
   return gh('/contents/' + GH.path + '?ref=' + GH.branch + '&t=' + Date.now())
@@ -590,6 +601,7 @@ renderWork = function () { renderWorkBase(); const ed = $('#ed'); if (ed && !CAN
 renderSide(); renderWork();
 if (!EDITOR && hasLocal) {
   status('Only on this device. Owner login shares it with everyone.', '');
+  addMissingWeeks();
 } else if (!EDITOR) {
   status('Loading…');
   loadPublished().then(data => { if (data) { db = data; renderSide(); renderWork(); } status('View only', ''); });
@@ -606,7 +618,10 @@ if (!EDITOR && hasLocal) {
     if (keepMine) { queuePublish(); return; }
     db = remote.data; store.set(KEY, JSON.stringify(db)); sync.dirty = false; keepSync();
     cur = {task: null, file: null}; renderSide(); renderWork(); status('Saved for everyone ✓', 'ok');
-  }).catch(err => status(err.status === 401 ? 'GitHub token expired. Use Owner login again.' : 'Couldn\'t reach GitHub: ' + err.message, 'err'));
+  }).catch(err => {
+    status(err.status === 401 ? 'GitHub token expired. Use Owner login again.' : 'Couldn\'t reach GitHub: ' + err.message, 'err');
+    addMissingWeeks();
+  });
   window.addEventListener('beforeunload', e => { if (sync.dirty) { publish(); e.preventDefault(); e.returnValue = ''; } });
 }
 </script>
