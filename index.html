@@ -192,9 +192,12 @@ function loadPublished() {
     .catch(() => null);
 }
 /* this browser has its own copy and can't sync it (logged out, or the token expired):
-   add the published weeks it is missing. Nothing in this browser's copy is changed or removed. */
+   add the published weeks it is missing. Unsaved changes in this browser are kept. */
 function addMissingWeeks() {
   return loadPublished().then(data => {
+    if (data && EDITOR && sync.sha && !sync.dirty) {   /* nothing unsaved here: takes the published copy, as a login does */
+      db = data; store.set(KEY, JSON.stringify(db)); renderSide(); renderWork(); return;
+    }
     const missing = data ? data.weeks.filter(w => !findWeek(w.id)) : [];
     if (!missing.length) return;
     db.weeks.push(...missing);
@@ -369,7 +372,7 @@ function renderWork() {
     <div class="split ${view === 'split' ? '' : view}">
       <textarea id="ed" wrap="off" spellcheck="false" placeholder="${f ? '' : 'Paste your code here. A file is created automatically (double-click a tab to rename it).'}" aria-label="Code of ${f ? esc(f.name) : 'new file'}">${f ? esc(f.content) : ''}</textarea>
       <div class="frame"><div class="chrome"><i></i><i></i><i></i><span>muso081.github.io / ${esc(w.name)} / ${esc(t.title)}</span></div>
-        <iframe id="pv" title="Preview of ${esc(t.title)}" sandbox="allow-scripts allow-modals allow-forms"></iframe></div>
+        <iframe id="pv" title="Preview of ${esc(t.title)}" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe></div>
     </div>`;
   preview();
   revealCurrent();
