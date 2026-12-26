@@ -2,6 +2,11 @@
 
 A small full-stack app that shows what is due in each of my courses. Capstone project for Web Programming (K0126) at Gachon University.
 
+**Live app:** https://muso-study-planner.vercel.app  
+**API:** https://muso-study-planner-api.onrender.com/api/tasks
+
+The free API server sleeps when nobody uses it, so the first load can take up to a minute.
+
 - **Frontend:** React, React Router, Vite
 - **Backend:** Node.js, Express 5
 
@@ -66,4 +71,3 @@ Then set `CLIENT_URL` on Render to the Vercel address, also without a slash at t
 
 - Tasks are kept in memory, so they reset when the server restarts.
 - There are no accounts: everyone who opens the app sees the same tasks.
-- Render's free server sleeps when nobody uses it. The first request after that can take up to a minute.
