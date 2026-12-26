@@ -1,0 +1,13 @@
+# Render reads this file to deploy the capstone API (capstone/server)
+services:
+  - type: web
+    name: study-planner-api
+    runtime: node
+    plan: free
+    rootDir: capstone/server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: CLIENT_URL
+        sync: false
